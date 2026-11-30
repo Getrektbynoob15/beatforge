@@ -48,7 +48,7 @@
     ]],
     ['Playlist', [
       ['P · B · D · T · C · E', 'Draw · Paint · Delete · Mute · Slice · Select'], ['Ctrl+drag', 'Box select'], ['Shift+drag', 'Duplicate while dragging'],
-      ['Shift+drag clip edge', 'Stretch audio'], ['Ctrl+A · Ctrl+D · Shift+I', 'Select all · deselect · invert'], ['Shift+C', 'Select all clips of the same source'],
+      ['Shift+drag clip edge', 'Stretch audio'], ['Ctrl+L', 'Audio clip → its own mixer insert (for effects)'], ['Ctrl+A · Ctrl+D · Shift+I', 'Select all · deselect · invert'], ['Shift+C', 'Select all clips of the same source'],
       ['Ctrl+C · X · V', 'Copy · cut · paste (at the song position)'], ['Ctrl+B', 'Duplicate selection'], ['← → · ↑ ↓', 'Move by the snap · move to another track'],
       ['Alt+M · Alt+Shift+M', 'Mute · unmute selected clips'], ['Shift+Q', 'Quantize clip starts'], ['Shift+M', 'Switch the audio stretch mode'],
       ['7 · 8', 'Audio pitch down · up'], ['9', 'Reverse audio clips'], ['Insert', 'Slice selected clips at the song position'], ['Home', 'Back to the start'],
@@ -207,6 +207,7 @@
     BF.commit((q) => {
       q.channels.forEach((c) => { c.insert = sw(c.insert); });
       q.tracks.forEach((t) => { t.insert = sw(t.insert || 0); });
+      Object.values(q.audioMix || {}).forEach((m) => { if (m.ins) m.ins = sw(m.ins); });
       q.mixer.forEach((m) => {
         (m.route?.sends || []).forEach((s) => { s.to = sw(s.to); });
         m.fx.forEach((f) => { if (f.plugin === 'ducker' && f.params.source !== '0') f.params.source = String(sw(+f.params.source)); });
@@ -307,6 +308,10 @@
     if (mod && k === 'y') { stop(); BF.redo(); lastToggle = null; return; }
     if (mod && k === 'z') { stop(); undoToggle(); return; }
     if (mod && k === 'l' && (W.focused === 'rack' || W.focused === 'mixer')) { stop(); routeChannel(W.focused === 'mixer'); return; }
+    if (mod && k === 'l' && W.focused === 'playlist') { // selected audio clip -> its own mixer insert (FL: route to free mixer track)
+      const c = BF.project.clips.find((x) => BF.playlist.sel.has(x.id) && x.kind === 'audio');
+      if (c) { stop(); BF.playlist.audioToMixer(c.sampleId); return; }
+    }
     if (mod && W.focused === 'playlist' && (e.key === 'Insert' || e.key === 'Delete')) { stop(); shiftTime(e.key === 'Insert'); return; }
     if (e.code === 'Space') {
       stop();

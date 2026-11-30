@@ -199,7 +199,7 @@
   /** One WAV per used mixer insert (stems): solo each insert in turn and render. */
   IO.exportStems = async function () {
     const p = BF.project;
-    const used = [...new Set([...p.channels.map((c) => c.insert), ...p.clips.filter((c) => c.kind === 'audio').map((c) => p.tracks[c.track].insert || 0)])].filter((i) => i > 0).sort((a, b) => a - b);
+    const used = [...new Set([...p.channels.map((c) => c.insert), ...p.clips.filter((c) => c.kind === 'audio').map((c) => BF.clipInsert(c, p))])].filter((i) => i > 0).sort((a, b) => a - b);
     if (!used.length) { BF.ui.toast('Route channels to mixer inserts (1–32) first; each insert becomes one stem.', true); return; }
     BF.transport.stop();
     const saved = JSON.stringify(p.mixer.map((m) => [m.mute, m.solo]));

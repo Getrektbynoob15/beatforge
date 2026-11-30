@@ -1,1 +1,1 @@
-window.BF_VERSION = '2.13.5';
+window.BF_VERSION = '2.13.6';

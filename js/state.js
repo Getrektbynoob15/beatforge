@@ -9,6 +9,7 @@
  *               audio clips may have takes: [sampleId…] (loop/re-recorded takes of the same spot; sampleId = the one heard)
  *   mixer[]     0 = Master, 1..16 = inserts: { id, name, volume, pan, mute, solo, fx:[{id, plugin, params{}, bypass}] }
  *   samples{}   sampleId -> { name, mime, base64 }
+ *   audioMix{}  sampleId -> { vol, mute?, ins? }  per audio file: volume, mute, own mixer insert (overrides the track's)
  * Decoded audio lives in BF.audio.buffers, never in the project. */
 (function () {
   'use strict';
@@ -151,8 +152,8 @@
     if (raw.audioMix && typeof raw.audioMix === 'object') {
       for (const [id, m] of Object.entries(raw.audioMix)) {
         if (!p.samples[id] || !m || typeof m !== 'object') continue;
-        const vol = clamp(m.vol, 0, 4, 1), mute = m.mute === true;
-        if (vol !== 1 || mute) p.audioMix[id] = { vol, ...(mute ? { mute: true } : {}) };
+        const vol = clamp(m.vol, 0, 4, 1), mute = m.mute === true, ins = Math.round(clamp(m.ins, 0, BF.INSERTS, 0));
+        if (vol !== 1 || mute || ins) p.audioMix[id] = { vol, ...(mute ? { mute: true } : {}), ...(ins ? { ins } : {}) };
       }
     }
     // community plugins this computer does not have: keep them as silent placeholders
@@ -285,6 +286,11 @@
   BF.pattern = (id = BF.project.currentPattern) => BF.project.patterns.find((x) => x.id === id);
   BF.channel = (id = BF.project.selectedChannel) => BF.project.channels.find((x) => x.id === id);
   BF.patternBeats = (pt) => pt.length / 4;
+
+  /** Mixer insert an audio clip plays through: the audio file's own insert (like an FL audio clip channel), else its track's. */
+  BF.clipInsert = function (c, p = BF.project, track = c.track) {
+    return (p.audioMix && p.audioMix[c.sampleId] && p.audioMix[c.sampleId].ins) || (p.tracks[track] && p.tracks[track].insert) || 0;
+  };
 
   /** Is a mixer insert audible, taking solo into account? (Master is always "audible"; solo applies to inserts 1..16.) */
   BF.insertAudible = function (i, p = BF.project) {

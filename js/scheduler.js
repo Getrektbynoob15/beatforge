@@ -159,7 +159,7 @@
         const pt = p.patterns.find((x) => x.id === c.patternId);
         if (pt) bookPattern(g, p, pt, c.start, from, to, end, beatTime, spb, true, c.vol ?? 1);
       } else if (c.kind === 'audio' && c.start >= from - 1e-9 && c.start < to - 1e-9) {
-        const ins = p.tracks[c.track]?.insert || 0;
+        const ins = BF.clipInsert(c, p);
         const src = BF.audio.playClip(g.ctx, c, g.inserts[ins].transport, beatTime(c.start), 0, p.bpm);
         if (src && sources) sources.push(src);
       }
@@ -210,7 +210,7 @@
       if (c.kind !== 'audio' || c.muted || p.tracks[c.track]?.mute) continue;
       const lenBeats = BF.audio.clipBeats(c, p.bpm);
       if (c.start < beat && c.start + lenBeats > beat) {
-        const ins = p.tracks[c.track]?.insert || 0;
+        const ins = BF.clipInsert(c, p);
         const src = BF.audio.playClip(BF.audio.ctx, c, BF.audio.graph.inserts[ins].transport, when, T.tm.sec(beat) - T.tm.sec(c.start), p.bpm);
         if (src) T.sources.push(src);
       }
@@ -358,7 +358,7 @@
       for (const c of p.clips) {
         if (c.kind !== 'audio' || c.muted || p.tracks[c.track]?.mute) continue;
         const len = BF.audio.clipBeats(c, p.bpm);
-        if (c.start < from - 1e-9 && c.start + len > from) BF.audio.playClip(ctx, c, g.inserts[p.tracks[c.track]?.insert || 0].transport, 0, t0 - tm.sec(c.start), p.bpm);
+        if (c.start < from - 1e-9 && c.start + len > from) BF.audio.playClip(ctx, c, g.inserts[BF.clipInsert(c, p)].transport, 0, t0 - tm.sec(c.start), p.bpm);
       }
     }
     for (const [q, fns] of [...events.entries()].sort((a, b) => a[0] - b[0])) {

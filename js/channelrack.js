@@ -47,8 +47,8 @@
   }
 
   function freeInsert(p) {
-    const used = new Set(p.channels.map((c) => c.insert));
-    for (let i = 1; i <= BF.INSERTS; i++) if (!used.has(i)) return i;
+    const used = new Set([...p.channels.map((c) => c.insert), ...p.tracks.map((t) => t.insert || 0), ...Object.values(p.audioMix || {}).map((m) => m.ins || 0)]);
+    for (let i = 1; i <= BF.INSERTS; i++) if (!used.has(i) && !p.mixer[i].fx.length) return i;
     return 0;
   }
 

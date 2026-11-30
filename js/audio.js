@@ -3,7 +3,7 @@
  *
  *  channel: instrument voices -> chan gain (volume) -> chan pan -> transport[insert] -> insert.input
  *  insert:  input -> fx1 -> fx2 ... -> fader -> pan -> meter -> master.input   (master -> destination)
- *  audio clip -> transport[track.insert] -> insert.input
+ *  audio clip -> transport[audio file's insert, else track.insert] -> insert.input
  *  previews skip the transport gain, so Stop never cuts a key you are holding. */
 (function () {
   'use strict';
@@ -345,7 +345,7 @@
     const ctx = A.ensure();
     A.stopPreview();
     const t = BF.project.tracks[c.track];
-    previewSrc = A.playClip(ctx, { ...c, len: Math.min(A.clipBeats(c), (8 * BF.project.bpm) / 60) }, A.graph.inserts[t ? t.insert || 0 : 0].preview, ctx.currentTime + 0.01, 0, BF.project.bpm);
+    previewSrc = A.playClip(ctx, { ...c, len: Math.min(A.clipBeats(c), (8 * BF.project.bpm) / 60) }, A.graph.inserts[t ? BF.clipInsert(c) : 0].preview, ctx.currentTime + 0.01, 0, BF.project.bpm);
   };
   A.stopPreview = function () {
     if (previewSrc) { try { previewSrc.stop(); } catch { /* */ } previewSrc = null; }

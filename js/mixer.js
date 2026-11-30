@@ -96,7 +96,7 @@
     const used = [...new Set(p.clips.filter((c) => c.kind === 'audio').sort((a, b) => a.start - b.start).flatMap((c) => [c.sampleId, ...(c.takes || [])]))];
     const ids = [...used, ...Object.keys(p.samples).filter((id) => !used.includes(id))].filter((id) => p.samples[id]);
     const mixOf = (q, id) => (q.audioMix = q.audioMix || {}, q.audioMix[id] = q.audioMix[id] || { vol: 1 });
-    const tidy = (q, id) => { const m = q.audioMix[id]; if (m && (m.vol ?? 1) === 1 && !m.mute) delete q.audioMix[id]; };
+    const tidy = (q, id) => { const m = q.audioMix[id]; if (m && (m.vol ?? 1) === 1 && !m.mute && !m.ins) delete q.audioMix[id]; };
     ids.forEach((id) => { const am = (p.audioMix || {})[id] || {}; srcEl.append(srcStrip({
       key: `a:${id}`, label: p.samples[id].name, color: '#8fd3ff', vol: am.vol ?? 1, max: 400, mute: am.mute, title: 'Audio',
       set: (v, k) => BF.commit((q) => { mixOf(q, id).vol = v; tidy(q, id); }, k, 'mix'),
@@ -176,9 +176,12 @@
     h.textContent = `${i === 0 ? 'Master' : `Insert ${i}`}: ${m.name}`;
     slotsEl.append(h);
     const routed = p.channels.filter((c) => c.insert === i).map((c) => c.name);
+    const audio = Object.entries(p.audioMix || {}).filter(([id, a]) => a.ins === i && p.samples[id]).map(([id]) => p.samples[id].name);
     const info = document.createElement('div');
     info.className = 'hint';
-    info.textContent = i === 0 ? 'Everything ends up here.' : routed.length ? `Channels: ${routed.join(', ')}` : 'No channels routed here yet (set the number in the channel rack).';
+    info.textContent = i === 0 ? 'Everything ends up here.' : (routed.length || audio.length)
+      ? [routed.length ? `Channels: ${routed.join(', ')}` : '', audio.length ? `Audio: ${audio.join(', ')}` : ''].filter(Boolean).join(' · ')
+      : 'Nothing routed here yet (channel rack number, or select an audio clip and press Ctrl+L).';
     slotsEl.append(info);
     m.fx.forEach((f, k) => {
       const row = document.createElement('div');

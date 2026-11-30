@@ -715,6 +715,35 @@
     } finally { BF.ui.busy(null); }
   };
 
+  /** Route an audio file to a mixer insert (like an FL audio clip channel) and show that insert with its effect slots.
+   *  ins undefined = keep its insert, or take a free one; 0 = back to the track's insert. */
+  P.audioToMixer = function (sampleId, ins, show = true) {
+    const p = BF.project;
+    if (!p.samples[sampleId]) return;
+    if (ins === undefined) ins = p.audioMix?.[sampleId]?.ins || BF.rack.freeInsert(p);
+    if (ins === undefined || ins === null || (ins === 0 && show)) { BF.ui.toast('No free mixer insert left.', true); return; }
+    const name = p.samples[sampleId].name;
+    BF.commit((q) => {
+      q.audioMix = q.audioMix || {};
+      const m = (q.audioMix[sampleId] = q.audioMix[sampleId] || { vol: 1 });
+      if (ins) {
+        m.ins = ins;
+        const mx = q.mixer[ins];
+        if (mx.name.startsWith('Insert ')) { // a fresh insert: name it after the audio, and 100% so the sound stays as loud as before
+          mx.name = name.slice(0, 24);
+          if (!mx.fx.length && mx.volume === 0.8) mx.volume = 1;
+        }
+      } else delete m.ins;
+      if ((m.vol ?? 1) === 1 && !m.mute && !m.ins) delete q.audioMix[sampleId];
+    });
+    if (!show) return;
+    BF.mixer.tab = 'inserts';
+    BF.mixer.selected = ins;
+    BF.win.toggle('mixer', true);
+    BF.mixer.render();
+    BF.ui.toast(`${name} → mixer insert ${ins}. Drag effects onto it, or pick one in its slots.`);
+  };
+
   // ---------- selected audio clip panel ----------
   function renderPanel() {
     if (BF.mixer && BF.mixer.tab === 'sources' && BF.win && BF.win.isOpen('mixer')) BF.mixer.render(); // its "Selected clips" follow the selection
@@ -788,7 +817,21 @@
     const editA = document.createElement('button'); editA.className = 'btn small'; editA.textContent = '✎ Edit audio…';
     editA.title = 'Open this audio in the audio editor (trim, cut, reverse, fades, normalize)';
     editA.addEventListener('click', () => BF.sampleEditor.open(c.sampleId));
-    panel.append(name, mode, speed.el, pitch.el, gain.el, pan.el, fadeIn.el, fadeOut.el, trim.el, rev, bpmL, guess, prev, editA, rend, hint);
+    // mixer routing for this audio file (all its clips): own insert with effects, like FL's audio clip channel
+    const cur = p.audioMix?.[c.sampleId]?.ins || 0;
+    const mixL = document.createElement('label'); mixL.className = 'field'; mixL.textContent = 'Mixer ';
+    const mixS = document.createElement('select');
+    mixS.setAttribute('aria-label', 'Mixer insert for this audio');
+    mixS.title = 'Which mixer insert this audio file plays through (every clip of it). Track = the number next to the track name.';
+    mixS.add(new Option(`Track (${p.tracks[c.track]?.insert ? `insert ${p.tracks[c.track].insert}` : 'Master'})`, '0'));
+    for (let i = 1; i <= BF.INSERTS; i++) mixS.add(new Option(`${i}. ${p.mixer[i].name}${p.mixer[i].fx.length ? ` (${p.mixer[i].fx.length} fx)` : ''}`, String(i)));
+    mixS.value = String(cur);
+    mixS.addEventListener('change', () => P.audioToMixer(c.sampleId, +mixS.value, false));
+    mixL.append(mixS);
+    const fxB = document.createElement('button'); fxB.className = 'btn small accent'; fxB.textContent = '🎛 Effects…';
+    fxB.title = 'Send this audio to its own mixer insert and open it to add effects (Ctrl+L)';
+    fxB.addEventListener('click', () => P.audioToMixer(c.sampleId));
+    panel.append(name, mode, speed.el, pitch.el, gain.el, pan.el, fadeIn.el, fadeOut.el, trim.el, rev, mixL, fxB, bpmL, guess, prev, editA, rend, hint);
     if (c.takes) panel.append(takesView(c));
   }
 

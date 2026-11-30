@@ -96,7 +96,7 @@
         const pt = p.patterns.find((x) => x.id === c.patternId);
         if (pt) BF.bookPattern(g, p, pt, at, Math.max(from, at), to, at + L, beatTime, spb, false, c.vol ?? 1);
       } else if (at >= from - 1e-9 && at < to - 1e-9) {
-        const ins = p.tracks[track]?.insert || 0;
+        const ins = BF.clipInsert(c, p, track);
         const src = BF.audio.playClip(g.ctx, c, g.inserts[ins].transport, beatTime(at), 0, p.bpm);
         if (src) { cur.srcs.push(src); BF.transport.sources.push(src); if (cur.srcs.length > 8) cur.srcs.shift(); }
       }
