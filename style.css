@@ -415,3 +415,7 @@ body.win-popped { overflow: hidden; }
 .perf-pad.on{background:var(--c);color:#06121a;font-weight:700}
 .perf-pad.queued{animation:perfq .5s steps(2) infinite}
 @keyframes perfq{50%{background:color-mix(in srgb,var(--c) 55%,transparent)}}
+
+/* dragging a window past the edge of the app: it will open as its own window */
+.win.tearing { opacity: .55; outline: 2px dashed var(--accent); outline-offset: -2px; }
+.win.tearing::after { content: 'Let go to open it as its own window'; position: absolute; inset: auto 0 45% 0; text-align: center; font-weight: 700; color: var(--accent); pointer-events: none; }

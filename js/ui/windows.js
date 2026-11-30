@@ -88,13 +88,28 @@
       const start = { x: b.left - R.left, y: b.top - R.top, w: b.width, h: b.height };
       const t = e.currentTarget;
       t.setPointerCapture(e.pointerId);
+      // drag a window past the edge of the app and let go: it becomes its own window there (like most apps)
+      const outside = (ev) => ev.clientX < 0 || ev.clientY < 0 || ev.clientX > window.innerWidth || ev.clientY > window.innerHeight;
+      let tear = false;
       const move = (ev) => {
         const dx = ev.clientX - x0, dy = ev.clientY - y0;
-        if (mode === 'move') { w.x = start.x + dx; w.y = Math.max(0, start.y + dy); }
-        else { w.w = Math.max(260, start.w + dx); w.h = Math.max(140, start.h + dy); w.x = start.x; w.y = start.y; }
+        if (mode === 'move') {
+          w.x = start.x + dx; w.y = Math.max(0, start.y + dy);
+          tear = outside(ev);
+          el.classList.toggle('tearing', tear);
+        } else { w.w = Math.max(260, start.w + dx); w.h = Math.max(140, start.h + dy); w.x = start.x; w.y = start.y; }
         place();
       };
-      const up = () => { t.removeEventListener('pointermove', move); t.removeEventListener('pointerup', up); persist(); if (mode === 'size' && w.onShow) w.onShow(); };
+      const up = (ev) => {
+        t.removeEventListener('pointermove', move); t.removeEventListener('pointerup', up);
+        el.classList.remove('tearing');
+        if (mode === 'move' && tear && ev && Number.isFinite(ev.screenX)) {
+          Object.assign(w, { x: start.x, y: start.y }); place(); // its spot in the app stays for when it comes back
+          W.popOut(opts.id, { x: ev.screenX - (x0 - b.left), y: ev.screenY - (y0 - b.top) });
+          return;
+        }
+        persist(); if (mode === 'size' && w.onShow) w.onShow();
+      };
       t.addEventListener('pointermove', move);
       t.addEventListener('pointerup', up);
     };
@@ -121,12 +136,13 @@
   W.activeDoc = () => (lastDoc && lastDoc.defaultView && !lastDoc.defaultView.closed ? lastDoc : document);
   document.addEventListener('pointerdown', () => { lastDoc = document; }, true);
 
-  W.popOut = function (id) {
+  /** at: {x, y} screen position for the new window (dragged out of the app), else next to where the panel was. */
+  W.popOut = function (id, at) {
     const w = W.all.get(id);
     if (!w) return;
     if (w.popup && !w.popup.closed) { w.popup.focus(); return; }
     const b = w.el.getBoundingClientRect();
-    const sx = (window.screenX || 0) + b.left + 40, sy = (window.screenY || 0) + b.top + 40;
+    const sx = at ? at.x : (window.screenX || 0) + b.left + 40, sy = at ? at.y : (window.screenY || 0) + b.top + 40;
     const nw = window.open('', `bf-${id}`, `popup=yes,width=${Math.round(Math.max(420, b.width))},height=${Math.round(Math.max(260, b.height))},left=${Math.round(sx)},top=${Math.round(sy)}`);
     if (!nw) { BF.ui.toast('The window was blocked. Allow pop-ups for BeatForge and try again.', true); return; }
     const d = nw.document;
@@ -142,7 +158,13 @@
     d.body.className = `${document.body.className} win-popped`;
     const host = d.createElement('div');
     host.className = 'win popped';
-    if (w.tools.childElementCount) { const bar = d.createElement('header'); bar.className = 'win-bar'; bar.append(w.tools); host.append(bar); } // title-bar tools go along
+    const pbar = d.createElement('header'); pbar.className = 'win-bar';
+    pbar.append(w.tools); // title-bar tools go along
+    const back = d.createElement('button'); back.className = 'win-pop'; back.textContent = '⇲';
+    back.title = 'Put it back into the BeatForge window'; back.setAttribute('aria-label', `Put ${w.title.textContent} back into the app`);
+    back.addEventListener('click', () => { dock(id); W.toggle(id, true); });
+    pbar.append(back);
+    host.append(pbar);
     host.append(w.body); // moves the live panel (with its listeners) into the new window
     d.body.append(host);
     w.popup = nw;
